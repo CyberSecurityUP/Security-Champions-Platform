@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Admin - OpenSecurityChampions{% endblock %}
+
+{% block content %}
+<h1>Admin Dashboard</h1>
+
+<div class="admin-stats-row">
+    <div class="stat-card card">
+        <span class="stat-number">{{ total_users }}</span>
+        <span class="stat-label">Total Users</span>
+    </div>
+    <div class="stat-card card">
+        <span class="stat-number">{{ total_labs }}</span>
+        <span class="stat-label">Total Labs</span>
+    </div>
+    <div class="stat-card card">
+        <span class="stat-number">{{ total_submissions }}</span>
+        <span class="stat-label">Total Submissions</span>
+    </div>
+</div>
+
+<div class="tab-buttons">
+    <button class="tab-btn active" onclick="switchTab('users')" id="tabUsers">Users</button>
+    <button class="tab-btn" onclick="switchTab('submissions')" id="tabSubmissions">Submissions</button>
+</div>
+
+<div id="tabContentUsers" class="tab-content card">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Score</th>
+                <th>Level</th>
+                <th>Joined</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.username }}</td>
+                <td>{{ u.email }}</td>
+                <td><span class="role-badge {{ u.role }}">{{ u.role }}</span></td>
+                <td>{{ u.score }}</td>
+                <td><span class="level-badge level-sm">{{ u.level }}</span></td>
+                <td>{{ u.created_at.strftime('%Y-%m-%d') if u.created_at else 'N/A' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div id="tabContentSubmissions" class="tab-content card" style="display:none;">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Lab</th>
+                <th>Type</th>
+                <th>Correct</th>
+                <th>Score</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in submissions %}
+            <tr>
+                <td>{{ s.user.username if s.user else 'Unknown' }}</td>
+                <td>{{ s.lab_slug }}</td>
+                <td><span class="type-badge {{ s.submission_type }}">{{ s.submission_type }}</span></td>
+                <td>
+                    {% if s.correct %}
+                        <span class="status-icon status-complete">&#10003;</span>
+                    {% else %}
+                        <span class="status-icon status-fail">&#10007;</span>
+                    {% endif %}
+                </td>
+                <td>{{ s.score }}</td>
+                <td>{{ s.created_at.strftime('%Y-%m-%d %H:%M') if s.created_at else 'N/A' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchTab(tab) {
+    document.getElementById('tabContentUsers').style.display = tab === 'users' ? 'block' : 'none';
+    document.getElementById('tabContentSubmissions').style.display = tab === 'submissions' ? 'block' : 'none';
+    document.getElementById('tabUsers').classList.toggle('active', tab === 'users');
+    document.getElementById('tabSubmissions').classList.toggle('active', tab === 'submissions');
+}
+</script>
+{% endblock %}

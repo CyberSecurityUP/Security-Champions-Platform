@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}{{ lab.name }} - OpenSecurityChampions{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/theme/material-darker.min.css">
+<style>
+    .CodeMirror {
+        height: 400px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        font-size: 14px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lab-header">
+    <div class="lab-title-row">
+        <h1>{{ lab.name }}</h1>
+        <div class="lab-meta">
+            <span class="difficulty-badge {{ lab.difficulty }}">{{ lab.difficulty }}</span>
+            <span class="category-tag">{{ lab.category }}</span>
+        </div>
+    </div>
+    <div class="lab-points-display">
+        <span>{{ lab.points_exploit }} + {{ lab.points_remediate }} pts</span>
+    </div>
+</div>
+
+<div class="phase-tabs">
+    <button class="phase-tab active" onclick="showPhase('exploit')" id="tabExploit">Phase 1: Exploit</button>
+    <button class="phase-tab" onclick="showPhase('remediate')" id="tabRemediate">Phase 2: Remediate</button>
+</div>
+
+{# ── Phase 1: Exploit ── #}
+<div id="phaseExploit" class="phase-content">
+    <div class="lab-layout">
+        <div class="lab-panel">
+            <h2>Introduction</h2>
+            {% for para in lab.introduction.split('\n') %}
+                {% if para.strip() %}
+                    <p>{{ para }}</p>
+                {% endif %}
+            {% endfor %}
+
+            <div class="objective-box">
+                <h3>Objective</h3>
+                <p>{{ lab.attacker_goal }}</p>
+            </div>
+        </div>
+
+        <div class="lab-panel">
+            <h2>Vulnerable Application</h2>
+            <div class="vuln-app-ui">
+                {{ lab.vulnerable_ui | safe }}
+            </div>
+
+            <div id="exploitResult" class="result-box" style="display:none;"></div>
+        </div>
+    </div>
+
+    <div class="lab-panel hints-panel">
+        <h3>Hints</h3>
+        <div class="hints-container" id="exploitHints">
+            {% if lab.exploit_hints %}
+                {% for hint in lab.exploit_hints %}
+                    <div class="hint-item" data-hint-index="{{ loop.index0 }}" style="{% if loop.index0 > 0 %}display:none;{% endif %}">
+                        <span class="hint-label">Hint {{ loop.index }}</span>
+                        <p>{{ hint }}</p>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+        {% if lab.exploit_hints and lab.exploit_hints | length > 1 %}
+            <button class="btn btn-outline btn-sm" onclick="revealNextHint('exploitHints')" id="exploitHintBtn">Show Next Hint</button>
+        {% endif %}
+    </div>
+</div>
+
+{# ── Phase 2: Remediate ── #}
+<div id="phaseRemediate" class="phase-content" style="display:none;">
+    <div class="lab-layout">
+        <div class="lab-panel">
+            <h2>Fix the Vulnerable Code</h2>
+            <p>Review the vulnerable code below and write a secure version that prevents the attack.</p>
+
+            <div class="ide-container">
+                <div id="codeEditorMount">{{ lab.vulnerable_code }}</div>
+            </div>
+
+            <div class="editor-actions">
+                <button class="btn btn-primary" onclick="submitRemediation()">Submit Fix</button>
+                <button class="btn btn-outline" onclick="resetCode()">Reset Code</button>
+            </div>
+
+            <div id="remediateResult" class="result-box" style="display:none;"></div>
+        </div>
+
+        <div class="lab-panel">
+            <h3>Remediation Hints</h3>
+            <div class="hints-container" id="remediateHints">
+                {% if lab.remediation_hints %}
+                    {% for hint in lab.remediation_hints %}
+                        <div class="hint-item" data-hint-index="{{ loop.index0 }}" style="{% if loop.index0 > 0 %}display:none;{% endif %}">
+                            <span class="hint-label">Hint {{ loop.index }}</span>
+                            <p>{{ hint }}</p>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+            {% if lab.remediation_hints and lab.remediation_hints | length > 1 %}
+                <button class="btn btn-outline btn-sm" onclick="revealNextHint('remediateHints')" id="remediateHintBtn">Show Next Hint</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{# ── Completion banner ── #}
+{% if progress and progress.remediated %}
+<div class="completion-banner">
+    <span>&#10003;</span> Lab completed! You earned {{ lab.points_exploit + lab.points_remediate }} points.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/closebrackets.min.js"></script>
+<script>
+(function() {
+    const labSlug = "{{ lab.slug }}";
+    const originalCode = {{ lab.vulnerable_code | tojson }};
+
+    // ── CodeMirror ──
+    const editorEl = document.getElementById('codeEditorMount');
+    editorEl.textContent = '';
+    const editor = CodeMirror(editorEl, {
+        value: originalCode,
+        mode: 'python',
+        theme: 'material-darker',
+        lineNumbers: true,
+        matchBrackets: true,
+        autoCloseBrackets: true,
+        indentUnit: 4,
+        tabSize: 4,
+        lineWrapping: true
+    });
+
+    // ── Phase switching ──
+    window.showPhase = function(phase) {
+        document.getElementById('phaseExploit').style.display = phase === 'exploit' ? 'block' : 'none';
+        document.getElementById('phaseRemediate').style.display = phase === 'remediate' ? 'block' : 'none';
+        document.getElementById('tabExploit').classList.toggle('active', phase === 'exploit');
+        document.getElementById('tabRemediate').classList.toggle('active', phase === 'remediate');
+        if (phase === 'remediate') {
+            setTimeout(function() { editor.refresh(); }, 10);
+        }
+    };
+
+    // ── Exploit submission ──
+    window.submitExploit = function(payload) {
+        const resultDiv = document.getElementById('exploitResult');
+        resultDiv.style.display = 'block';
+        resultDiv.className = 'result-box loading';
+        resultDiv.textContent = 'Testing exploit...';
+
+        fetch('/api/labs/' + labSlug + '/exploit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(function(resp) { return resp.json(); })
+        .then(function(data) {
+            if (data.success) {
+                resultDiv.className = 'result-box success';
+                resultDiv.innerHTML = '<strong>Exploit successful!</strong> ' + (data.message || 'Now move to Phase 2 to fix the vulnerability.');
+                document.getElementById('tabRemediate').classList.add('unlocked');
+            } else {
+                resultDiv.className = 'result-box failure';
+                resultDiv.innerHTML = '<strong>Exploit failed.</strong> ' + (data.message || 'Try a different approach.');
+            }
+        })
+        .catch(function(err) {
+            resultDiv.className = 'result-box failure';
+            resultDiv.textContent = 'Error: ' + err.message;
+        });
+    };
+
+    // ── Remediation submission ──
+    window.submitRemediation = function() {
+        const resultDiv = document.getElementById('remediateResult');
+        resultDiv.style.display = 'block';
+        resultDiv.className = 'result-box loading';
+        resultDiv.textContent = 'Validating fix...';
+
+        fetch('/api/labs/' + labSlug + '/remediate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: editor.getValue() })
+        })
+        .then(function(resp) { return resp.json(); })
+        .then(function(data) {
+            if (data.success) {
+                resultDiv.className = 'result-box success';
+                resultDiv.innerHTML = '<strong>Fix accepted!</strong> ' + (data.message || 'Your code is secure.');
+            } else {
+                resultDiv.className = 'result-box failure';
+                resultDiv.innerHTML = '<strong>Fix rejected.</strong> ' + (data.message || 'Your code is still vulnerable.');
+                if (data.feedback) {
+                    resultDiv.innerHTML += '<ul>' + data.feedback.map(function(f) { return '<li>' + f + '</li>'; }).join('') + '</ul>';
+                }
+            }
+        })
+        .catch(function(err) {
+            resultDiv.className = 'result-box failure';
+            resultDiv.textContent = 'Error: ' + err.message;
+        });
+    };
+
+    // ── Reset code ──
+    window.resetCode = function() {
+        editor.setValue(originalCode);
+    };
+
+    // ── Hint reveal ──
+    window.revealNextHint = function(containerId) {
+        var container = document.getElementById(containerId);
+        var hints = container.querySelectorAll('.hint-item');
+        for (var i = 0; i < hints.length; i++) {
+            if (hints[i].style.display === 'none') {
+                hints[i].style.display = 'block';
+                if (i === hints.length - 1) {
+                    var btn = document.getElementById(containerId === 'exploitHints' ? 'exploitHintBtn' : 'remediateHintBtn');
+                    if (btn) btn.style.display = 'none';
+                }
+                return;
+            }
+        }
+    };
+
+    // ── Auto-show remediate phase if already exploited ──
+    {% if progress and progress.exploited %}
+        showPhase('remediate');
+    {% endif %}
+
+    {% if progress and progress.remediated %}
+        editor.setOption('readOnly', true);
+    {% endif %}
+})();
+</script>
+{% endblock %}

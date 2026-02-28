@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}OpenSecurityChampions{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">OpenSecurityChampions</a>
+            <div class="nav-links">
+                {% if user %}
+                    <a href="/dashboard">Dashboard</a>
+                    <a href="/leaderboard">Leaderboard</a>
+                    <a href="/profile">Profile</a>
+                    {% if user.role == 'admin' %}
+                        <a href="/admin">Admin</a>
+                    {% endif %}
+                    <div class="nav-user">
+                        <span class="level-badge">{{ user.level }}</span>
+                        <span class="user-score">{{ user.score }} pts</span>
+                        <a href="/logout" class="btn-logout">Logout</a>
+                    </div>
+                {% else %}
+                    <a href="/login">Login</a>
+                    <a href="/register">Register</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>OpenSecurityChampions v1.0 - Open Source Security Training</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

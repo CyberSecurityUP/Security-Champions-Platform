@@ -1,0 +1,118 @@
+slug: api-key-exposure
+name: API Key Exposure in Response
+category: api
+difficulty: beginner
+vuln_type: api_key
+order: 6
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  The API exposes sensitive API keys and secrets in responses.
+  Internal keys are leaked through verbose error messages and debug endpoints.
+
+introduction: |
+  This API has several issues that expose sensitive credentials:
+  - API keys returned in successful responses
+  - Detailed error messages with internal configuration
+  - Debug endpoints accessible in production
+  - Secrets logged in response headers
+
+  Find and exploit these information disclosure vulnerabilities.
+
+attacker_goal: |
+  Extract API keys, secrets, or internal configuration from API responses.
+  Use these to escalate access or pivot to other systems.
+
+vulnerable_code: |
+  # Vulnerable API with key exposure - DO NOT USE IN PRODUCTION
+
+  from fastapi import FastAPI, HTTPException
+  import os
+
+  app = FastAPI()
+
+  # VULNERABLE: Storing secrets in code
+  INTERNAL_API_KEY = "sk-internal-a1b2c3d4e5f6"
+  DB_PASSWORD = "super_secret_db_pass"
+
+  @app.get("/api/config")
+  async def get_config():
+      # VULNERABLE: Exposing internal configuration
+      return {
+          "app_name": "MyApp",
+          "version": "1.0.0",
+          "api_key": INTERNAL_API_KEY,  # LEAKED!
+          "database_url": f"postgres://admin:{DB_PASSWORD}@db:5432/app",
+          "debug": True
+      }
+
+  @app.get("/api/user/{user_id}")
+  async def get_user(user_id: int):
+      try:
+          user = get_user_from_db(user_id)
+          return user
+      except Exception as e:
+          # VULNERABLE: Detailed error with stack trace
+          raise HTTPException(
+              status_code=500,
+              detail={
+                  "error": str(e),
+                  "db_connection": f"postgres://admin:{DB_PASSWORD}@db:5432/app",
+                  "api_key_used": INTERNAL_API_KEY
+              }
+          )
+
+vulnerable_ui: |
+  <div class="api-tester">
+    <h4>API Information Disclosure</h4>
+    <div class="form-group">
+      <label>API Endpoint to Test</label>
+      <select id="endpoint" class="exploit-input" style="margin-bottom:10px;">
+        <option value="/api/config">/api/config</option>
+        <option value="/api/user/999">/api/user/999 (trigger error)</option>
+        <option value="/api/debug">/api/debug</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Or enter custom path</label>
+      <input type="text" id="vulnInput" placeholder="/api/..." class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Send Request</button>
+  </div>
+  <script>
+    function submitExploit() {
+      const custom = document.getElementById('vulnInput').value;
+      const endpoint = custom || document.getElementById('endpoint').value;
+      window.submitExploit(endpoint);
+    }
+  </script>
+
+exploit_hints:
+  - "Check common endpoints: /api/config, /api/debug, /api/health"
+  - "Trigger errors to see verbose error messages"
+  - "Look for API keys in response bodies and headers"
+  - "Try: /api/user/999 to trigger an error"
+
+remediation_hints:
+  - "Never include secrets in API responses"
+  - "Use environment variables for secrets"
+  - "Implement generic error messages in production"
+  - "Remove or protect debug endpoints"
+
+exploit_validation:
+  success_patterns:
+    - "(config|debug|health|status)"
+    - "api.?key"
+    - "secret"
+    - "password"
+    - "error"
+  success_message: "Information disclosure found! You've discovered exposed API keys."
+
+remediation_validation:
+  required_patterns:
+    - "(os\\.environ|getenv|settings\\.|config\\.)"
+  forbidden_patterns:
+    - "api_key.*=.*['\"][a-zA-Z0-9-_]{10,}['\"]"
+    - "password.*=.*['\"][^'\"]{5,}['\"]"
+  success_message: "Excellent! Sensitive data is no longer exposed in API responses."

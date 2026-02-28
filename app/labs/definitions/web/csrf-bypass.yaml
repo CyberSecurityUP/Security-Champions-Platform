@@ -1,0 +1,96 @@
+slug: csrf-bypass
+name: CSRF Token Bypass - Empty Token
+category: web
+difficulty: beginner
+vuln_type: csrf
+order: 6
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  This lab demonstrates a CSRF token validation bypass. The application
+  implements CSRF protection, but the validation logic contains a flaw.
+  Your objective is to find a way to submit a transfer request that
+  bypasses the token check. Examine how the server validates the token.
+
+introduction: |
+  This banking application has CSRF tokens to protect against cross-site request forgery.
+  However, the implementation has a critical flaw: it accepts empty or missing tokens.
+
+  This is a common bug in real applications where developers check if the token is valid
+  but forget to check if it exists at all.
+
+attacker_goal: |
+  Bypass the CSRF protection by exploiting the empty token vulnerability.
+  Submit a money transfer request without a valid CSRF token.
+
+vulnerable_code: |
+  # Vulnerable CSRF implementation - DO NOT USE IN PRODUCTION
+
+  def validate_csrf_token(request):
+      token = request.headers.get("X-CSRF-Token", "")
+
+      # VULNERABLE: Empty string passes this check!
+      if token and token not in valid_tokens:
+          return False
+
+      # Bug: if token is empty (""), the check above is skipped
+      # because empty string is falsy in Python
+      return True
+
+  @app.route('/transfer', methods=['POST'])
+  def transfer_money():
+      if not validate_csrf_token(request):
+          return {"error": "Invalid CSRF token"}, 403
+
+      # Process transfer...
+      return {"success": True, "message": "Transfer completed"}
+
+vulnerable_ui: |
+  <div class="vuln-form">
+    <h4>Money Transfer (CSRF Protected?)</h4>
+    <p style="color:#888;font-size:12px;">This form requires a CSRF token</p>
+    <div class="form-group">
+      <label>Amount ($)</label>
+      <input type="number" id="amount" value="" placeholder="1000" class="exploit-input">
+    </div>
+    <div class="form-group">
+      <label>To Account</label>
+      <input type="text" id="toAccount" value="" placeholder="attacker-123" class="exploit-input">
+    </div>
+    <div class="form-group">
+      <label>CSRF Token</label>
+      <input type="text" id="vulnInput" placeholder="Leave empty to test bypass..." class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Transfer</button>
+    <p style="margin-top:10px;color:#888;font-size:12px;">Hint: What happens with NO token?</p>
+  </div>
+
+exploit_hints:
+  - "What happens if you don't send any token at all?"
+  - "Empty string is 'falsy' in Python - the check might be skipped"
+  - "Try leaving the CSRF token field completely empty"
+  - "The bug is in: if token and token not in valid_tokens"
+
+remediation_hints:
+  - "Always check if token exists first: if not token: return False"
+  - "Use explicit checks: if token is None or token == ''"
+  - "Validate token is not empty before checking validity"
+
+exploit_validation:
+  success_patterns:
+    - "^$"
+    - "^\\s*$"
+    - "empty"
+    - "none"
+    - "null"
+    - "missing"
+    - "no.?token"
+  success_message: "CSRF bypass successful! Empty tokens are accepted."
+
+remediation_validation:
+  required_patterns:
+    - "(if not token|token is None|len\\(token\\)|token == ['\"]['\"])"
+  forbidden_patterns:
+    - "if token and"
+  success_message: "Great! CSRF validation now properly checks for empty tokens."

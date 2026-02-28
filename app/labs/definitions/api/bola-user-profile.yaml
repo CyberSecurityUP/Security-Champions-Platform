@@ -1,0 +1,101 @@
+slug: bola-user-profile
+name: BOLA - User Profile Access
+category: api
+difficulty: beginner
+vuln_type: bola
+order: 1
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  Broken Object Level Authorization (BOLA) vulnerability in a user profile API.
+  The API endpoint doesn't verify that the requested resource belongs to the authenticated user.
+
+introduction: |
+  This API allows users to view their profile information. However, the endpoint
+  doesn't properly check if the user requesting the data is authorized to access it.
+
+  You are logged in as user ID 1. Can you access other users' profiles?
+
+attacker_goal: |
+  Access the profile data of another user (e.g., user ID 2) while authenticated as user ID 1.
+  This demonstrates unauthorized access to other users' personal information.
+
+vulnerable_code: |
+  # Vulnerable FastAPI endpoint - DO NOT USE IN PRODUCTION
+
+  from fastapi import APIRouter, Depends
+  from sqlalchemy.orm import Session
+
+  router = APIRouter()
+
+  @router.get("/api/users/{user_id}/profile")
+  async def get_user_profile(
+      user_id: int,
+      current_user: User = Depends(get_current_user),
+      db: Session = Depends(get_db)
+  ):
+      # VULNERABLE: No authorization check!
+      # Any authenticated user can access any profile
+
+      user = db.query(User).filter(User.id == user_id).first()
+
+      if not user:
+          raise HTTPException(status_code=404, detail="User not found")
+
+      return {
+          "id": user.id,
+          "username": user.username,
+          "email": user.email,
+          "phone": user.phone,
+          "address": user.address
+      }
+
+vulnerable_ui: |
+  <div class="api-tester">
+    <h4>API Endpoint Tester</h4>
+    <p>You are logged in as <strong>User ID: 1</strong></p>
+    <div class="form-group">
+      <label>Request URL</label>
+      <div style="display:flex;gap:10px;">
+        <span style="background:#333;padding:10px;border-radius:4px;">GET</span>
+        <input type="text" id="vulnInput" value="" placeholder="Enter API endpoint..." class="exploit-input" style="flex:1;">
+      </div>
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Send Request</button>
+    <div id="api-response" style="margin-top:15px;"></div>
+  </div>
+  <script>
+    function submitExploit() {
+      const url = document.getElementById('vulnInput').value;
+      const match = url.match(/\/users\/(\d+)/);
+      const payload = match ? match[1] : url;
+      window.submitExploit(payload, { requested_id: payload, user_id: '1' });
+    }
+  </script>
+
+exploit_hints:
+  - "Try changing the user_id in the URL path"
+  - "What happens if you request /api/users/2/profile instead of /api/users/1/profile?"
+  - "The API should only allow you to access your own profile"
+
+remediation_hints:
+  - "Add a check: if user_id != current_user.id, deny access"
+  - "Return HTTP 403 Forbidden for unauthorized access attempts"
+  - "Consider if admins should have access to all profiles"
+
+exploit_validation:
+  success_patterns:
+    - "^[2-9]\\d*$"
+    - "/users/[2-9]"
+    - "user_?id['\"]?\\s*[:=]\\s*[2-9]"
+  success_message: "BOLA successful! You accessed another user's profile without authorization."
+
+remediation_validation:
+  required_patterns:
+    - "current_user"
+    - "(==|!=)"
+  forbidden_patterns: []
+  success_message: "Great! Your code now properly checks authorization."
+  hints:
+    - "Add: if user_id != current_user.id: raise HTTPException(403)"

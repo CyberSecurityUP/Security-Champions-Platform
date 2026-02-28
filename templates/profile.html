@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Profile - OpenSecurityChampions{% endblock %}
+
+{% block content %}
+<div class="profile-header">
+    <div class="profile-card card">
+        <h1>{{ user.username }}</h1>
+        <p class="profile-email">{{ user.email }}</p>
+        <div class="profile-stats">
+            <div class="stat-item">
+                <span class="stat-number">{{ user.score }}</span>
+                <span class="stat-label">Points</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number level-badge">{{ user.level }}</span>
+                <span class="stat-label">Level</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">#{{ rank }}</span>
+                <span class="stat-label">Rank</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="level-progress card">
+        <h3>Progress to {{ next_level_name }}</h3>
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {% if next_level_min > 0 %}{{ ((user.score / next_level_min) * 100) | int }}{% else %}100{% endif %}%;"></div>
+        </div>
+        <p class="progress-text">{{ user.score }} / {{ next_level_min }} points</p>
+    </div>
+</div>
+
+<section class="profile-labs">
+    <h2>Completed Labs</h2>
+    {% set completed = [] %}
+    {% for p in progress_list %}
+        {% if p.remediated %}
+            {% if completed.append(p) %}{% endif %}
+        {% endif %}
+    {% endfor %}
+
+    {% if completed %}
+        <div class="lab-list">
+            {% for p in completed %}
+            <div class="lab-list-item card">
+                <div class="lab-list-info">
+                    <span class="status-icon status-complete">&#10003;</span>
+                    <span class="lab-list-name">{{ p.lab.name if p.lab else p.lab_slug }}</span>
+                    <span class="category-tag">{{ p.lab.category if p.lab else '' }}</span>
+                </div>
+                <span class="lab-list-points">{{ p.score }} pts</span>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="empty-state">No completed labs yet. Start your first lab from the dashboard!</p>
+    {% endif %}
+</section>
+
+<section class="profile-labs">
+    <h2>In Progress</h2>
+    {% set in_progress = [] %}
+    {% for p in progress_list %}
+        {% if p.exploited and not p.remediated %}
+            {% if in_progress.append(p) %}{% endif %}
+        {% endif %}
+    {% endfor %}
+
+    {% if in_progress %}
+        <div class="lab-list">
+            {% for p in in_progress %}
+            <div class="lab-list-item card">
+                <div class="lab-list-info">
+                    <span class="status-icon status-exploited">&#9679;</span>
+                    <span class="lab-list-name">{{ p.lab.name if p.lab else p.lab_slug }}</span>
+                    <span class="category-tag">{{ p.lab.category if p.lab else '' }}</span>
+                </div>
+                <a href="/lab/{{ p.lab_slug }}" class="btn btn-outline btn-sm">Continue</a>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="empty-state">No labs in progress.</p>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,99 @@
+slug: path-traversal
+name: Path Traversal / Directory Traversal
+category: web
+difficulty: intermediate
+vuln_type: path_traversal
+order: 7
+points_exploit: 150
+points_remediate: 250
+
+description: |
+  This lab features a file download endpoint that accepts a user-supplied
+  filename. The application does not properly validate the path, which may
+  allow access to files outside the intended directory. Your objective is
+  to craft a filename that retrieves a file the application should not serve.
+
+introduction: |
+  This file download feature allows users to retrieve documents by filename.
+  The application doesn't properly validate the path, allowing directory traversal.
+
+  Attackers can read sensitive files like /etc/passwd, configuration files, or source code.
+
+attacker_goal: |
+  Use path traversal to read files outside the intended directory.
+  Access sensitive system files or application configuration.
+
+vulnerable_code: |
+  # Vulnerable file download - DO NOT USE IN PRODUCTION
+
+  import os
+  from flask import Flask, request, send_file
+
+  app = Flask(__name__)
+  UPLOAD_DIR = "/var/www/uploads/"
+
+  @app.route('/download')
+  def download_file():
+      filename = request.args.get('file')
+
+      # VULNERABLE: Direct path concatenation without validation
+      filepath = os.path.join(UPLOAD_DIR, filename)
+
+      if os.path.exists(filepath):
+          return send_file(filepath)
+      else:
+          return "File not found", 404
+
+  # Example: /download?file=report.pdf
+  # Attack: /download?file=../../../etc/passwd
+
+vulnerable_ui: |
+  <div class="vuln-form">
+    <h4>Document Download</h4>
+    <div class="form-group">
+      <label>Available Files:</label>
+      <ul style="color:#888;font-size:12px;margin:10px 0;">
+        <li>report.pdf</li>
+        <li>invoice.pdf</li>
+        <li>contract.pdf</li>
+      </ul>
+    </div>
+    <div class="form-group">
+      <label>Filename</label>
+      <input type="text" id="vulnInput" value="" placeholder="Enter filename to download..." class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Download</button>
+    <p style="margin-top:10px;color:#888;font-size:12px;">Request: /download?file=<span id="preview">report.pdf</span></p>
+  </div>
+  <script>
+    document.getElementById('vulnInput').addEventListener('input', function() {
+      document.getElementById('preview').textContent = this.value;
+    });
+  </script>
+
+exploit_hints:
+  - "Use ../ to go up one directory level"
+  - "Try: ../../../etc/passwd"
+  - "On Windows try: ..\\..\\..\\windows\\win.ini"
+  - "URL encode if needed: %2e%2e%2f"
+
+remediation_hints:
+  - "Use os.path.basename() to extract only the filename"
+  - "Validate the resolved path starts with the upload directory"
+  - "Use os.path.realpath() to resolve symlinks"
+  - "Implement an allowlist of permitted files"
+
+exploit_validation:
+  success_patterns:
+    - "\\.\\./|\\.\\.\\\\"
+    - "%2e%2e%2f|%2e%2e/"
+    - "etc/passwd|etc/shadow"
+    - "windows/win\\.ini"
+  success_message: "Path traversal successful! You've escaped the upload directory."
+
+remediation_validation:
+  required_patterns:
+    - "(basename|realpath|abspath|secure_filename)"
+  forbidden_patterns:
+    - "os\\.path\\.join\\(.*,.*filename\\)(?!.*basename)"
+  success_message: "Excellent! Path traversal is now prevented."

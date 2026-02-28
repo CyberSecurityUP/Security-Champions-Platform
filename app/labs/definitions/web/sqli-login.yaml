@@ -1,0 +1,103 @@
+slug: sqli-login
+name: SQL Injection - Login Bypass
+category: web
+difficulty: beginner
+vuln_type: sqli
+order: 1
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  A classic SQL injection vulnerability in a login form.
+  The application constructs SQL queries using string concatenation with user input.
+
+introduction: |
+  This application has a login form that is vulnerable to SQL injection.
+  The backend code directly concatenates user input into SQL queries without
+  proper sanitization or parameterization.
+
+  Your goal is to bypass authentication without knowing valid credentials.
+
+attacker_goal: |
+  Bypass the login form and gain access as any user without knowing the password.
+  A successful exploitation will return authentication success.
+
+vulnerable_code: |
+  # Vulnerable Python code - DO NOT USE IN PRODUCTION
+
+  import sqlite3
+
+  def authenticate(username, password):
+      conn = sqlite3.connect('users.db')
+      cursor = conn.cursor()
+
+      # VULNERABLE: String concatenation in SQL query
+      query = f"SELECT * FROM users WHERE username='{username}' AND password='{password}'"
+
+      cursor.execute(query)
+      user = cursor.fetchone()
+      conn.close()
+
+      if user:
+          return {"success": True, "message": "Login successful!"}
+      else:
+          return {"success": False, "message": "Invalid credentials"}
+
+vulnerable_ui: |
+  <form class="vuln-form" onsubmit="return false;">
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="vulnInput" placeholder="Enter username" class="exploit-input">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="vulnPassword" placeholder="Enter password" class="exploit-input">
+    </div>
+    <button type="button" onclick="submitExploit()" class="btn btn-primary">Login</button>
+    <div class="query-preview" style="margin-top:15px;padding:10px;background:#333;border-radius:4px;">
+      <small style="color:#888;">Query Preview:</small>
+      <code id="queryPreview" style="display:block;margin-top:5px;color:#f8f8f2;">SELECT * FROM users WHERE username='' AND password=''</code>
+    </div>
+  </form>
+  <script>
+    document.getElementById('vulnInput').addEventListener('input', updatePreview);
+    document.getElementById('vulnPassword').addEventListener('input', updatePreview);
+    function updatePreview() {
+      const u = document.getElementById('vulnInput').value;
+      const p = document.getElementById('vulnPassword').value;
+      document.getElementById('queryPreview').textContent =
+        "SELECT * FROM users WHERE username='" + u + "' AND password='" + p + "'";
+    }
+    function submitExploit() {
+      const payload = document.getElementById('vulnInput').value;
+      window.submitExploit(payload);
+    }
+  </script>
+
+exploit_hints:
+  - "Try using a single quote (') to break out of the string"
+  - "SQL comments (--) can terminate the rest of the query"
+  - "Classic payload: ' OR '1'='1' --"
+  - "Think about how to make the WHERE clause always true"
+
+remediation_hints:
+  - "Use parameterized queries instead of string concatenation"
+  - "Python/SQLite: Use ? placeholders - cursor.execute('SELECT * FROM users WHERE username=? AND password=?', (username, password))"
+  - "Always pass parameters as a separate tuple/list to execute()"
+
+exploit_validation:
+  success_patterns:
+    - "['\"\\s]*OR\\s+['\"]?1['\"]?\\s*=\\s*['\"]?1"
+    - "['\"\\s]*OR\\s+1\\s*=\\s*1"
+    - "['\"\\s]*OR\\s+['\"]?[a-z]+['\"]?\\s*=\\s*['\"]?[a-z]+"
+    - "--"
+    - ";\\s*--"
+  success_message: "SQL Injection successful! You bypassed authentication."
+
+remediation_validation:
+  required_patterns: []
+  forbidden_patterns: []
+  success_message: "Excellent! Your code now uses parameterized queries."
+  hints:
+    - "SQLite uses ? placeholders, MySQL/PostgreSQL use %s"
+    - "Always pass parameters as a separate tuple/list to execute()"

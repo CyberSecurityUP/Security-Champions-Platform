@@ -1,0 +1,105 @@
+slug: s3-misconfiguration
+name: S3 Bucket Misconfiguration
+category: cloud
+difficulty: beginner
+vuln_type: cloud_misconfig
+order: 1
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  An AWS S3 bucket is configured with public read access, exposing sensitive
+  files including database backups, internal documents, and configuration files
+  to anyone on the internet.
+
+introduction: |
+  This application stores user uploads and internal backups in an Amazon S3 bucket.
+  The developer configured the bucket policy to allow public access for ease of
+  development but never restricted it before production deployment.
+
+  The bucket name follows a predictable pattern and can be discovered through
+  DNS enumeration, source code inspection, or error messages.
+
+attacker_goal: |
+  Access the publicly exposed S3 bucket and retrieve sensitive files.
+  Demonstrate that the misconfigured bucket policy allows unauthorized
+  read access to all stored objects.
+
+vulnerable_code: |
+  # Vulnerable S3 bucket configuration - DO NOT USE IN PRODUCTION
+
+  import boto3
+  import json
+
+  def create_bucket():
+      s3 = boto3.client("s3")
+      bucket_name = "acme-corp-backups-prod"
+
+      s3.create_bucket(Bucket=bucket_name)
+
+      # VULNERABLE: Public read access policy
+      bucket_policy = {
+          "Version": "2012-10-17",
+          "Statement": [{
+              "Sid": "PublicRead",
+              "Effect": "Allow",
+              "Principal": "*",
+              "Action": ["s3:GetObject", "s3:ListBucket"],
+              "Resource": [
+                  f"arn:aws:s3:::{bucket_name}",
+                  f"arn:aws:s3:::{bucket_name}/*"
+              ]
+          }]
+      }
+      s3.put_bucket_policy(Bucket=bucket_name, Policy=json.dumps(bucket_policy))
+
+vulnerable_ui: |
+  <div class="cloud-sim">
+    <h4>S3 Bucket Discovery</h4>
+    <p>You discovered a bucket name in the application's JavaScript source.</p>
+    <div class="form-group">
+      <label>AWS CLI Command or URL</label>
+      <input type="text" id="vulnInput" placeholder="e.g., aws s3 ls s3://acme-corp-backups-prod" class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Execute</button>
+  </div>
+  <script>
+    function submitExploit() {
+      const payload = document.getElementById('vulnInput').value;
+      window.submitExploit(payload);
+    }
+  </script>
+
+exploit_hints:
+  - "Try listing the bucket contents: aws s3 ls s3://acme-corp-backups-prod"
+  - "S3 buckets can also be accessed via https://acme-corp-backups-prod.s3.amazonaws.com"
+  - "Look for common sensitive files like database.sql, .env, or backup archives"
+  - "The Principal '*' in the bucket policy means anyone can access it"
+
+remediation_hints:
+  - "Remove the public access policy and restrict Principal to specific IAM roles"
+  - "Enable S3 Block Public Access at the account and bucket level"
+  - "Use bucket policies with conditions like aws:SourceIp or aws:SourceVpc"
+  - "Enable S3 server-side encryption (SSE-S3 or SSE-KMS) for all objects"
+  - "Enable CloudTrail logging for S3 data events to monitor access"
+
+exploit_validation:
+  success_patterns:
+    - "(?i)s3://|s3\\.amazonaws\\.com"
+    - "(?i)aws\\s+s3\\s+(ls|cp|sync)"
+    - "(?i)acme.*backups|bucket.*public"
+    - "(?i)ListBucket|GetObject"
+    - "(?i)Principal.*\\*"
+  success_message: "S3 bucket accessed! Public bucket policy exposed sensitive files."
+
+remediation_validation:
+  required_patterns:
+    - "(?i)(BlockPublicAccess|block.*public|PublicAccessBlock)"
+    - "(?i)(Principal.*arn:aws:iam|Condition|aws:SourceVpc|aws:SourceIp)"
+  forbidden_patterns:
+    - "Principal.*\\\"\\*\\\""
+    - "(?i)public.read|PublicRead"
+  success_message: "S3 bucket properly secured with restricted access and Block Public Access!"
+  hints:
+    - "Replace Principal '*' with specific IAM role ARNs"
+    - "Enable S3 Block Public Access at account and bucket level"

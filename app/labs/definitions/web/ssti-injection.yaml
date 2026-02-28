@@ -1,0 +1,102 @@
+slug: ssti-injection
+name: SSTI - Server-Side Template Injection
+category: web
+difficulty: intermediate
+vuln_type: ssti
+order: 10
+points_exploit: 150
+points_remediate: 250
+
+description: |
+  This lab demonstrates a Server-Side Template Injection (SSTI) vulnerability.
+  User input is embedded directly into a server-side template before rendering.
+  Your objective is to craft input that the template engine interprets as code
+  rather than plain text, demonstrating that arbitrary expressions can be evaluated.
+
+introduction: |
+  This application has a feature that generates personalized content using templates.
+  User input is directly concatenated into the template string before rendering,
+  allowing attackers to inject template directives.
+
+  SSTI can lead to:
+  - Information disclosure (reading configuration, secrets)
+  - Remote Code Execution (accessing dangerous objects)
+  - Full server compromise
+
+attacker_goal: |
+  Inject template syntax that executes code or reads sensitive data.
+  A successful exploitation will demonstrate template engine code execution.
+
+vulnerable_code: |
+  # Vulnerable Python/Jinja2 - DO NOT USE IN PRODUCTION
+
+  from flask import Flask, request, render_template_string
+
+  app = Flask(__name__)
+
+  @app.route('/greeting')
+  def greeting():
+      name = request.args.get('name', 'Guest')
+
+      # VULNERABLE: User input directly in template string
+      template = f'''
+      <html>
+      <body>
+          <h1>Welcome, {name}!</h1>
+          <p>Thanks for visiting our site.</p>
+      </body>
+      </html>
+      '''
+
+      return render_template_string(template)
+
+  # Even worse - direct template injection:
+  @app.route('/preview')
+  def preview():
+      template_code = request.args.get('template', 'Hello!')
+
+      # VULNERABLE: Rendering user-controlled template
+      return render_template_string(template_code)
+
+vulnerable_ui: |
+  <div class="vuln-form">
+    <h4>Personalized Greeting</h4>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="vulnInput" placeholder="Enter your name..." class="exploit-input" value="">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Get Greeting</button>
+    <div style="margin-top:15px;padding:10px;background:#333;border-radius:4px;">
+      <p style="color:#888;font-size:12px;margin:0;">Try: {{7*7}} or {{config}} or {{''.__class__}}</p>
+    </div>
+  </div>
+
+exploit_hints:
+  - "Jinja2: {{7*7}} should return 49 if vulnerable"
+  - "Jinja2 RCE: {{''.__class__.__mro__[1].__subclasses__()}}"
+  - "Try: {{config}} to read Flask configuration"
+  - "Try: {{request.environ}} to read environment variables"
+
+remediation_hints:
+  - "Never concatenate user input into template strings"
+  - "Pass user input as template variables instead"
+  - "Python: render_template('greeting.html', name=name)"
+  - "Use sandboxed template environments"
+  - "Implement strict input validation"
+
+exploit_validation:
+  success_patterns:
+    - "\\{\\{.*\\}\\}"
+    - "\\{%.*%\\}"
+    - "<%.*%>"
+    - "\\$\\{.*\\}"
+    - "__class__|__mro__|__subclasses__|config|request"
+    - "7\\s*\\*\\s*7"
+  success_message: "SSTI payload detected! Template injection would execute on the server."
+
+remediation_validation:
+  required_patterns:
+    - "(render_template\\s*\\(|data=\\{|context=|\\{\\s*'\\w+':|variables)"
+  forbidden_patterns:
+    - "render_template_string.*\\+|f['\"].*\\{\\w+\\}.*render"
+  success_message: "Excellent! Templates now safely pass user input as variables."

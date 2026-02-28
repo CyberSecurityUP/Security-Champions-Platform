@@ -1,0 +1,99 @@
+slug: hardcoded-keys
+name: Hardcoded Cryptographic Keys
+category: crypto
+difficulty: beginner
+vuln_type: hardcoded_keys
+order: 4
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  An application uses hardcoded encryption keys and initialization vectors directly
+  in the source code. Anyone with access to the code or compiled binary can extract
+  these keys and decrypt all protected data.
+
+introduction: |
+  This application encrypts personally identifiable information (PII) such as
+  Social Security Numbers using AES-CBC. However, the encryption key and
+  initialization vector are hardcoded as string literals in the source code,
+  and the same static IV is reused for every encryption operation.
+
+  Any developer, contractor, or attacker with access to the source code or a
+  decompiled binary can read the key and IV, then decrypt all protected data.
+  The JWT signing key is also hardcoded, allowing token forgery.
+
+attacker_goal: |
+  Extract the hardcoded encryption key, IV, and JWT signing key from the source
+  code. Demonstrate that an attacker with code access can decrypt all PII data
+  and forge authentication tokens using the exposed cryptographic material.
+
+vulnerable_code: |
+  # crypto_utils.py - Hardcoded cryptographic keys
+  from Crypto.Cipher import AES
+  from Crypto.Util.Padding import pad, unpad
+  import base64
+
+  # Hardcoded key and IV - INSECURE
+  ENCRYPTION_KEY = b"MySecretKey12345"   # 16 bytes
+  STATIC_IV = b"InitVector123456"        # 16 bytes - reused for all operations
+
+  JWT_SIGNING_KEY = "super-secret-jwt-signing-key-do-not-share"
+
+  def encrypt_pii(ssn: str) -> str:
+      """Encrypt PII data with hardcoded key."""
+      cipher = AES.new(ENCRYPTION_KEY, AES.MODE_CBC, iv=STATIC_IV)
+      padded = pad(ssn.encode(), AES.block_size)
+      return base64.b64encode(cipher.encrypt(padded)).decode()
+
+  def decrypt_pii(ciphertext_b64: str) -> str:
+      """Decrypt PII data with hardcoded key."""
+      cipher = AES.new(ENCRYPTION_KEY, AES.MODE_CBC, iv=STATIC_IV)
+      raw = base64.b64decode(ciphertext_b64)
+      return unpad(cipher.decrypt(raw), AES.block_size).decode()
+
+  # Every developer, CI system, and decompiler can see these keys
+  # All encrypted data can be decrypted by anyone with source access
+
+vulnerable_ui: |
+  <div class="crypto-sim">
+    <h4>Source Code Key Extractor</h4>
+    <p>You have access to the application's source code. Find the hardcoded cryptographic keys.</p>
+    <div class="form-group">
+      <label>Extracted Key or Decryption Command</label>
+      <input type="text" id="vulnInput" placeholder="e.g., MySecretKey12345" class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Extract</button>
+  </div>
+  <script>
+    function submitExploit() {
+      const payload = document.getElementById('vulnInput').value;
+      window.submitExploit(payload);
+    }
+  </script>
+
+exploit_hints:
+  - "The encryption key is visible in plain text in the source code"
+  - "The IV is static, meaning the same plaintext always produces the same ciphertext"
+  - "Use the extracted key and IV to decrypt any ciphertext produced by this system"
+
+remediation_hints:
+  - "Load keys from a secrets manager or hardware security module (HSM) at runtime"
+  - "Generate a random IV for each encryption operation and prepend it to the ciphertext"
+  - "Use envelope encryption: encrypt data keys with a master key stored in KMS"
+
+exploit_validation:
+  success_patterns:
+    - "(?i)(MySecretKey12345|InitVector123456)"
+    - "(?i)(hardcoded|embedded|static).*(key|iv|secret)"
+    - "(?i)(extract|read|decompile|source).*key"
+  success_message: "Hardcoded keys extracted! All encrypted data can now be decrypted."
+
+remediation_validation:
+  required_patterns:
+    - "(?i)(secrets.manager|vault|kms|hsm|environ|key.store)"
+    - "(?i)(random.*iv|urandom|get_random_bytes|generate_key)"
+  forbidden_patterns:
+    - "(?i)ENCRYPTION_KEY\\s*=\\s*b?['\"]"
+    - "(?i)STATIC_IV\\s*=\\s*b?['\"]"
+    - "(?i)JWT_SIGNING_KEY\\s*=\\s*['\"]"
+  success_message: "Cryptographic keys loaded securely from external key management system!"

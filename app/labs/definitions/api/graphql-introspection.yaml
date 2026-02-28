@@ -1,0 +1,101 @@
+slug: graphql-introspection
+name: GraphQL Introspection Attack
+category: api
+difficulty: intermediate
+vuln_type: graphql
+order: 5
+points_exploit: 150
+points_remediate: 250
+
+description: |
+  GraphQL introspection is enabled in production, allowing attackers to
+  discover the entire API schema, including sensitive queries and mutations.
+
+introduction: |
+  This GraphQL API has introspection enabled, which is useful for development
+  but dangerous in production. Attackers can query the schema to discover:
+  - All available queries and mutations
+  - Hidden or admin-only endpoints
+  - Data types and relationships
+  - Potentially sensitive fields
+
+attacker_goal: |
+  Use GraphQL introspection to discover hidden admin mutations or sensitive queries.
+  Map the entire API schema to find attack vectors.
+
+vulnerable_code: |
+  # Vulnerable GraphQL server - introspection enabled in production
+
+  from ariadne import make_executable_schema, QueryType, MutationType
+  from ariadne.asgi import GraphQL
+
+  type_defs = """
+      type Query {
+          user(id: ID!): User
+          users: [User]
+          # Hidden admin queries below
+          adminStats: AdminStats
+          allUserPasswords: [UserPassword]  # DANGEROUS!
+      }
+
+      type Mutation {
+          updateProfile(input: ProfileInput!): User
+          # Hidden admin mutations
+          deleteUser(id: ID!): Boolean
+          grantAdmin(userId: ID!): User
+          resetAllPasswords: Boolean
+      }
+
+      type User {
+          id: ID!
+          email: String
+          role: String
+      }
+
+      type AdminStats { totalUsers: Int, revenue: Float }
+      type UserPassword { id: ID!, passwordHash: String }
+  """
+
+  # VULNERABLE: Introspection is enabled by default
+  schema = make_executable_schema(type_defs, query, mutation)
+  app = GraphQL(schema, debug=True)  # Debug mode in production!
+
+vulnerable_ui: |
+  <div class="api-tester">
+    <h4>GraphQL API Explorer</h4>
+    <p style="color:#888;font-size:12px;">Endpoint: /graphql</p>
+    <div class="form-group">
+      <label>GraphQL Query</label>
+      <textarea id="vulnInput" class="exploit-input" rows="8" placeholder="Enter your GraphQL query..."></textarea>
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Execute Query</button>
+    <p style="margin-top:10px;color:#888;font-size:12px;">Hint: Try __schema introspection queries</p>
+  </div>
+
+exploit_hints:
+  - "GraphQL has built-in introspection queries starting with __"
+  - "Try: { __schema { queryType { fields { name } } } }"
+  - "Discover mutations: { __schema { mutationType { fields { name description } } } }"
+  - "Full introspection: { __schema { types { name fields { name type { name } } } } }"
+
+remediation_hints:
+  - "Disable introspection in production"
+  - "Use: introspection=False or disable_introspection=True"
+  - "Implement field-level authorization"
+  - "Remove sensitive queries from schema or protect with auth"
+
+exploit_validation:
+  success_patterns:
+    - "__schema"
+    - "__type"
+    - "introspection"
+    - "queryType"
+    - "mutationType"
+  success_message: "Introspection successful! You've discovered the hidden API schema."
+
+remediation_validation:
+  required_patterns:
+    - "(introspection\\s*=\\s*False|disable_introspection|validation_rules.*NoSchemaIntrospection)"
+  forbidden_patterns:
+    - "debug\\s*=\\s*True"
+  success_message: "Great! GraphQL introspection is now disabled in production."

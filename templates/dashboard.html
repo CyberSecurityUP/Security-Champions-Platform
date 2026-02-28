@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - OpenSecurityChampions{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <div class="welcome-section">
+        <h1>Welcome back, {{ user.username }}</h1>
+        <div class="user-stats-inline">
+            <span class="level-badge">{{ user.level }}</span>
+            <span class="user-score">{{ user.score }} points</span>
+        </div>
+    </div>
+    <div class="progress-overview">
+        <div class="progress-text">
+            <span>{{ completed_count }} of {{ total_labs }} labs completed</span>
+            <span class="progress-pct">
+                {% if total_labs > 0 %}{{ ((completed_count / total_labs) * 100) | int }}%{% else %}0%{% endif %}
+            </span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {% if total_labs > 0 %}{{ ((completed_count / total_labs) * 100) | int }}{% else %}0{% endif %}%;"></div>
+        </div>
+    </div>
+</div>
+
+{% for category, labs in labs_by_category.items() %}
+<section class="category-section">
+    <h2 class="category-heading">{{ category | replace('_', ' ') | title }}</h2>
+    <div class="lab-grid">
+        {% for lab in labs %}
+        <a href="/lab/{{ lab.slug }}" class="lab-card card">
+            <div class="lab-card-header">
+                <h3 class="lab-name">{{ lab.name }}</h3>
+                <span class="difficulty-badge {{ lab.difficulty }}">{{ lab.difficulty }}</span>
+            </div>
+            <p class="lab-points">{{ lab.points_exploit }} + {{ lab.points_remediate }} pts</p>
+            <div class="lab-status">
+                {% if progress_map.get(lab.slug) %}
+                    {% if progress_map[lab.slug].remediated %}
+                        <span class="status-icon status-complete" title="Completed">&#10003;</span>
+                    {% elif progress_map[lab.slug].exploited %}
+                        <span class="status-icon status-exploited" title="Exploited - fix needed">&#9679;</span>
+                    {% else %}
+                        <span class="status-icon status-new" title="Not started">&#9675;</span>
+                    {% endif %}
+                {% else %}
+                    <span class="status-icon status-new" title="Not started">&#9675;</span>
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endfor %}
+{% endblock %}

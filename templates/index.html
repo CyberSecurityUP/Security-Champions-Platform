@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}OpenSecurityChampions - Learn Security by Doing{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Learn Security by Breaking &amp; Fixing Code</h1>
+    <p class="hero-subtitle">Open-source platform for hands-on security training. Exploit vulnerabilities, then write the fix.</p>
+    <div class="hero-cta">
+        <a href="/register" class="btn btn-primary btn-lg">Get Started</a>
+        <a href="/login" class="btn btn-outline btn-lg">Sign In</a>
+    </div>
+</section>
+
+<section class="stats-row">
+    <div class="stat-item">
+        <span class="stat-number">15</span>
+        <span class="stat-label">Labs</span>
+    </div>
+    <div class="stat-item">
+        <span class="stat-number">5</span>
+        <span class="stat-label">Categories</span>
+    </div>
+    <div class="stat-item">
+        <span class="stat-number">2</span>
+        <span class="stat-label">Phases per Lab</span>
+    </div>
+</section>
+
+<section class="categories-section">
+    <h2>Training Categories</h2>
+    <div class="category-grid">
+        <div class="card category-card">
+            <div class="category-icon">&#127760;</div>
+            <h3>Web Security</h3>
+            <p>XSS, SQL injection, CSRF, and other web application vulnerabilities.</p>
+            <span class="category-count">5 labs</span>
+        </div>
+        <div class="card category-card">
+            <div class="category-icon">&#128279;</div>
+            <h3>API Security</h3>
+            <p>Broken authentication, mass assignment, and API abuse patterns.</p>
+            <span class="category-count">3 labs</span>
+        </div>
+        <div class="card category-card">
+            <div class="category-icon">&#128272;</div>
+            <h3>Cryptography</h3>
+            <p>Weak hashing, insecure random, and cryptographic misuse.</p>
+            <span class="category-count">2 labs</span>
+        </div>
+        <div class="card category-card">
+            <div class="category-icon">&#129302;</div>
+            <h3>LLM/AI Security</h3>
+            <p>Prompt injection, data leakage, and AI system exploitation.</p>
+            <span class="category-count">3 labs</span>
+        </div>
+        <div class="card category-card">
+            <div class="category-icon">&#9729;&#65039;</div>
+            <h3>Cloud Security</h3>
+            <p>Misconfigurations, overly permissive IAM, and cloud-native threats.</p>
+            <span class="category-count">2 labs</span>
+        </div>
+    </div>
+</section>
+
+<section class="how-it-works">
+    <h2>How It Works</h2>
+    <div class="steps-row">
+        <div class="step-card">
+            <div class="step-number">1</div>
+            <h3>Exploit</h3>
+            <p>Find and exploit the vulnerability in a simulated application. Understand how attackers think.</p>
+        </div>
+        <div class="step-card">
+            <div class="step-number">2</div>
+            <h3>Understand</h3>
+            <p>Read hints and explanations about why the vulnerability exists and its real-world impact.</p>
+        </div>
+        <div class="step-card">
+            <div class="step-number">3</div>
+            <h3>Fix</h3>
+            <p>Write secure code to remediate the vulnerability. Your fix is validated automatically.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,94 @@
+slug: weak-hashing
+name: Weak Hashing Algorithms
+category: crypto
+difficulty: beginner
+vuln_type: weak_hashing
+order: 1
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  A user authentication system stores passwords using MD5 hashing without salting.
+  MD5 is cryptographically broken and vulnerable to rainbow table attacks, collision
+  attacks, and brute-force cracking with modern hardware.
+
+introduction: |
+  This application's authentication system hashes user passwords with MD5 before
+  storing them in the database. No salt is applied, meaning identical passwords
+  always produce the same hash across all users.
+
+  MD5 was designed for speed, not security. Modern GPUs can compute billions of
+  MD5 hashes per second, and precomputed rainbow tables can reverse common
+  password hashes instantly. A database breach exposes every user's password.
+
+attacker_goal: |
+  Crack the MD5 password hashes to recover plaintext passwords. Demonstrate
+  that unsalted MD5 hashing allows rapid password recovery using rainbow tables,
+  dictionary attacks, or brute-force tools like hashcat.
+
+vulnerable_code: |
+  # auth.py - Weak password hashing with MD5
+  import hashlib
+
+  def hash_password(password: str) -> str:
+      """Hash password using MD5 - INSECURE."""
+      return hashlib.md5(password.encode()).hexdigest()
+
+  def verify_password(password: str, stored_hash: str) -> bool:
+      """Verify password against stored MD5 hash."""
+      return hashlib.md5(password.encode()).hexdigest() == stored_hash
+
+  def register_user(username: str, password: str, db):
+      """Register a new user with MD5 hashed password."""
+      password_hash = hash_password(password)
+      db.execute(
+          "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+          (username, password_hash),
+      )
+
+  # Example: hash_password("admin123") => "0192023a7bbd73250516f069df18b500"
+  # This hash can be reversed via rainbow tables in seconds
+
+vulnerable_ui: |
+  <div class="crypto-sim">
+    <h4>Password Hash Cracker</h4>
+    <p>You obtained a database dump with MD5 password hashes. Crack them to recover passwords.</p>
+    <div class="form-group">
+      <label>MD5 Hash or Cracking Command</label>
+      <input type="text" id="vulnInput" placeholder="e.g., 0192023a7bbd73250516f069df18b500" class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Crack Hash</button>
+  </div>
+  <script>
+    function submitExploit() {
+      const payload = document.getElementById('vulnInput').value;
+      window.submitExploit(payload);
+    }
+  </script>
+
+exploit_hints:
+  - "MD5 hashes can be reversed using online rainbow tables like CrackStation"
+  - "No salt means identical passwords produce identical hashes across all users"
+  - "Tools like hashcat can brute-force MD5 at billions of hashes per second on a GPU"
+
+remediation_hints:
+  - "Use bcrypt, scrypt, or argon2 which are designed for password hashing"
+  - "These algorithms include automatic salting and configurable work factors"
+  - "Set the work factor high enough that hashing takes at least 250ms per password"
+
+exploit_validation:
+  success_patterns:
+    - "(?i)(rainbow|crackstation|hashcat|john)"
+    - "(?i)(md5|collision|brute.force)"
+    - "(?i)(0192023a7bbd73250516f069df18b500|admin123)"
+  success_message: "MD5 hash cracked! Weak hashing allows instant password recovery."
+
+remediation_validation:
+  required_patterns:
+    - "(?i)(bcrypt|argon2|scrypt|pbkdf2)"
+    - "(?i)(salt|work.factor|rounds|cost)"
+  forbidden_patterns:
+    - "(?i)hashlib\\.md5"
+    - "(?i)hashlib\\.sha1"
+    - "(?i)\\.hexdigest\\(\\)"
+  success_message: "Passwords now hashed with a modern algorithm including automatic salting!"

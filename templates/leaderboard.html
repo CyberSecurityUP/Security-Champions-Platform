@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard - OpenSecurityChampions{% endblock %}
+
+{% block content %}
+<h1>Leaderboard</h1>
+
+<div class="card">
+    <table class="leaderboard-table">
+        <thead>
+            <tr>
+                <th>Rank</th>
+                <th>Username</th>
+                <th>Score</th>
+                <th>Level</th>
+                <th>Labs Completed</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in leaderboard[:50] %}
+            <tr class="{% if user and entry.username == user.username %}current-user-row{% endif %}">
+                <td class="rank-cell">
+                    {% if entry.rank == 1 %}
+                        <span class="rank-medal">1</span>
+                    {% elif entry.rank == 2 %}
+                        <span class="rank-medal silver">2</span>
+                    {% elif entry.rank == 3 %}
+                        <span class="rank-medal bronze">3</span>
+                    {% else %}
+                        {{ entry.rank }}
+                    {% endif %}
+                </td>
+                <td>{{ entry.username }}</td>
+                <td>{{ entry.score }}</td>
+                <td><span class="level-badge level-sm">{{ entry.level }}</span></td>
+                <td>{{ entry.labs_completed }}</td>
+            </tr>
+            {% endfor %}
+
+            {% if leaderboard | length == 0 %}
+            <tr>
+                <td colspan="5" class="empty-state">No users yet. Be the first to earn points!</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+slug: xss-reflected
+name: XSS - Reflected Cross-Site Scripting
+category: web
+difficulty: beginner
+vuln_type: xss
+order: 2
+points_exploit: 100
+points_remediate: 200
+
+description: |
+  A reflected XSS vulnerability in a search feature.
+  User input is directly reflected in the page without sanitization.
+
+introduction: |
+  This application has a search feature that displays the search term back to the user.
+  The search term is not properly sanitized before being rendered in the HTML response.
+
+  Your goal is to inject JavaScript code that will execute in the victim's browser.
+
+attacker_goal: |
+  Inject a script tag or event handler that executes JavaScript code.
+  A successful exploitation will demonstrate code execution in the browser context.
+
+vulnerable_code: |
+  # Vulnerable Flask route - DO NOT USE IN PRODUCTION
+
+  from flask import Flask, request
+
+  @app.route('/search')
+  def search():
+      query = request.args.get('q', '')
+
+      # VULNERABLE: Direct HTML interpolation without escaping
+      html = f"""
+      <html>
+      <body>
+          <h1>Search Results</h1>
+          <p>You searched for: {query}</p>
+          <p>No results found.</p>
+      </body>
+      </html>
+      """
+      return html
+
+vulnerable_ui: |
+  <div class="vuln-form">
+    <h4>Search Feature</h4>
+    <div class="form-group">
+      <label>Search Term</label>
+      <input type="text" id="vulnInput" placeholder="Enter search term..." class="exploit-input">
+    </div>
+    <button onclick="submitExploit()" class="btn btn-primary">Search</button>
+    <div id="searchPreview" style="margin-top:15px;padding:15px;background:#333;border-radius:4px;">
+      <p>You searched for: <span id="previewTerm"></span></p>
+    </div>
+  </div>
+  <script>
+    document.getElementById('vulnInput').addEventListener('input', function() {
+      document.getElementById('previewTerm').innerHTML = this.value;
+    });
+  </script>
+
+exploit_hints:
+  - "Try injecting HTML tags like <b>test</b>"
+  - "Script tags can execute JavaScript: <script>alert(1)</script>"
+  - "Event handlers work too: <img src=x onerror=alert(1)>"
+
+remediation_hints:
+  - "Python: Use html.escape() or Jinja2's |e filter"
+  - "Never insert user input directly into HTML responses"
+  - "Use templating engines with auto-escaping enabled"
+
+exploit_validation:
+  success_patterns:
+    - "<script[^>]*>"
+    - "javascript:"
+    - "on\\w+\\s*="
+    - "<img[^>]+onerror"
+    - "<svg[^>]+onload"
+  success_message: "XSS successful! Your JavaScript code would execute in the victim's browser."
+
+remediation_validation:
+  required_patterns:
+    - "(escape|html\\.escape|htmlspecialchars|EscapeString|HtmlEncode|sanitize|encode|\\|\\s*e\\s*\\})"
+  forbidden_patterns:
+    - "f['\"].*\\{query\\}.*['\"]"
+  success_message: "Excellent! Your code now properly escapes user input to prevent XSS."
